@@ -146,6 +146,11 @@ def generar(registro, salida):
         else:
             ctx['canal_texto'] = ''
     ctx.setdefault('dt_cc', '')
+    anio = str(registro.get('res_previa_fecha','')).strip()[-4:]
+    ctx.setdefault('res_previa_anio', anio)
+    ctx.setdefault('inventario_cierre', '') 
+    if not str(ctx.get('inventario_cierre','')).strip():
+        ctx['inventario_cierre'] = 'cero (0)'
     # Tratamiento por calidad (heurística simple)
     ctx.setdefault('tratamiento', 'el/la señor(a)')
 

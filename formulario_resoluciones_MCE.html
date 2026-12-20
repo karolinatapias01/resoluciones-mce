@@ -20,6 +20,9 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 .card:hover{border-color:#14532d;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .card.sel{border:2px solid #14532d;background:#f0f7f2}
 .card.off{opacity:.45;cursor:not-allowed}
+.card.nuevo{border:2px solid #dc2626;background:#fef2f2}
+.card.nuevo:hover{background:#fee2e2}
+.new-badge{display:inline-block;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:1px 6px;margin-bottom:4px;letter-spacing:.5px}
 .card .ic{font-size:17px;display:block;margin-bottom:4px}
 .card .t{font-size:11px;font-weight:700;line-height:1.2}
 .card .s{font-size:9px;color:#666;margin-top:2px;line-height:1.2}
@@ -160,6 +163,19 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="f"><label>Correo electronico para notificacion</label><input type="text" id="correo"></div>
 </div>
 
+<div class="panel" id="panelCancel" style="display:none">
+<div class="panel-head">DATOS DE LA CANCELACION</div>
+<div class="row three">
+<div class="f"><label>Resolucion que inscribio (num. y anio, ej: 20426 de 2018) *</label><input type="text" id="res_inscripcion"></div>
+<div class="f"><label>Fecha de la comunicacion de cierre *</label><input type="text" id="fecha_cierre" placeholder="27 de febrero de 2026"></div>
+<div class="f"><label>Radicado forest de cierre *</label><input type="text" id="radicado_cierre"></div>
+</div>
+<div class="row three">
+<div class="f"><label>Proceso de cierre *</label><input type="text" id="proceso_cierre"></div>
+<div class="f"><label>Nombre de quien informa el cierre *</label><input type="text" id="regente_nombre"></div>
+<div class="f"><label>Inventario de controlados al cierre (vacio = cero (0))</label><input type="text" id="inventario_cierre"></div>
+</div>
+</div>
 <div class="sec" id="secResPrevia">RESOLUCION</div>
 <div class="row three" id="wrapResPrevia">
 <div class="f"><label>N&deg; resolucion previa</label><input type="text" id="res_previa_num" placeholder="18764"></div>
@@ -270,27 +286,27 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 
 <script>
 var TIPOS=[
-{id:"AMPL_MAY",ic:"\uD83D\uDCE6",t:"Inclusion Mayoristas",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"MAY",hint:"Ampliacion de MCE para distribuidores mayoristas."},
+{id:"AMPL_MAY",nuevo:true,ic:"\uD83D\uDCE6",t:"Inclusion Mayoristas",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"MAY",hint:"Ampliacion de MCE para distribuidores mayoristas."},
 {id:"MODDT",ic:"\u270F\uFE0F",t:"Cambio DT + MCE",s:"Director + meds",tag:"MODIFICACION",tc:"mod",tramite:"MOD-DT",est:"DROG",hint:"Cambio del director tecnico mas ampliacion opcional de MCE."},
 {id:"MODVAR",ic:"\uD83D\uDD27",t:"Varias Modificaciones",s:"Nombre/DT/MCE",tag:"MODIFICACION",tc:"mod",tramite:"MOD-VAR",est:"MAY",hint:"Cambio de nombre, director tecnico e inclusion de medicamentos."},
-{id:"AMPL_IPSG",ic:"\uD83C\uDFE5",t:"Inclusion Clinica/ESE",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"IPS-G",hint:"Ampliacion de MCE para clinica, hospital o ESE."},
-{id:"AMPL_IPSP",ic:"\uD83E\uDE7A",t:"IPS Pequena",s:"Ambulatoria",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"IPS-P",hint:"Ampliacion de MCE para IPS pequena o ambulatoria."},
-{id:"INSC_IPSP",ic:"\uD83E\uDE79",t:"IPS Pequena",s:"Inscripcion",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"IPS-P",hint:"Inscripcion nueva de IPS pequena."},
-{id:"INSC_IPSG",ic:"\uD83C\uDFE8",t:"IPS Grande",s:"Hospital/Clinica",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"IPS-G",hint:"Inscripcion nueva de hospital o clinica."},
-{id:"INSC_MAY",ic:"\uD83D\uDE9A",t:"Mayoristas",s:"Distribuidora",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"MAY",hint:"Inscripcion nueva de distribuidora mayorista."},
-{id:"AMPL_DROG",ic:"\uD83D\uDC8A",t:"Drogueria",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"DROG",hint:"Ampliacion de MCE para drogueria o minorista."},
+{id:"AMPL_IPSG",nuevo:true,ic:"\uD83C\uDFE5",t:"Inclusion Clinica/ESE",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"IPS-G",hint:"Ampliacion de MCE para clinica, hospital o ESE."},
+{id:"AMPL_IPSP",nuevo:true,ic:"\uD83E\uDE7A",t:"IPS Pequena",s:"Ambulatoria",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"IPS-P",hint:"Ampliacion de MCE para IPS pequena o ambulatoria."},
+{id:"INSC_IPSP",nuevo:true,ic:"\uD83E\uDE79",t:"IPS Pequena",s:"Inscripcion",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"IPS-P",hint:"Inscripcion nueva de IPS pequena."},
+{id:"INSC_IPSG",nuevo:true,ic:"\uD83C\uDFE8",t:"IPS Grande",s:"Hospital/Clinica",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"IPS-G",hint:"Inscripcion nueva de hospital o clinica."},
+{id:"INSC_MAY",nuevo:true,ic:"\uD83D\uDE9A",t:"Mayoristas",s:"Distribuidora",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"MAY",hint:"Inscripcion nueva de distribuidora mayorista."},
+{id:"AMPL_DROG",nuevo:true,ic:"\uD83D\uDC8A",t:"Drogueria",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"DROG",hint:"Ampliacion de MCE para drogueria o minorista."},
 {id:"INSC_PROF",ic:"\uD83D\uDC68\u200D\u2695\uFE0F",t:"Profesional",s:"Independiente",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"IPS-P",hint:"Inscripcion de profesional independiente."},
-{id:"INSC_VET",ic:"\uD83D\uDC3E",t:"Veterinaria",s:"Clinica/Consult.",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"VET",hint:"Inscripcion de clinica o consultorio veterinario."},
+{id:"INSC_VET",nuevo:true,ic:"\uD83D\uDC3E",t:"Veterinaria",s:"Clinica/Consult.",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"VET",hint:"Inscripcion de clinica o consultorio veterinario."},
 {id:"ACLARA",ic:"\uD83D\uDCDD",t:"Aclaratoria",s:"Corregir error",tag:"MODIFICACION",tc:"mod",tramite:"ACLARA",est:"MAY",hint:"Aclaratoria o correccion de error formal en una resolucion."},
-{id:"CANCEL",ic:"\uD83D\uDEAB",t:"Cancelacion",s:"Cierre definitivo",tag:"CANCELACION",tc:"can",tramite:"CANCEL",est:"MAY",off:true,hint:"Plantilla pendiente de cargar."},
+{id:"CANCEL",nuevo:true,ic:"\uD83D\uDEAB",t:"Cancelacion",s:"Cierre definitivo",tag:"CANCELACION",tc:"can",tramite:"CANCEL",est:"MAY",hint:"Cancelacion de resolucion por cierre definitivo del establecimiento."},
 {id:"INSC_TERC",ic:"\uD83D\uDCE5",t:"Por Tercero",s:"Op. logistico",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"MAY",hint:"Inscripcion tramitada por operador logistico."},
-{id:"RENOV_IPS",ic:"\uD83C\uDFE5",t:"Renovacion Clinica/IPS",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"IPS-G",hint:"Renovacion de autorizacion para clinica, hospital, ESE o IPS."},
-{id:"RENOV_MAY",ic:"\uD83D\uDE9A",t:"Renovacion Mayoristas",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"MAY",hint:"Renovacion de autorizacion para distribuidora mayorista."},
+{id:"RENOV_IPS",nuevo:true,ic:"\uD83C\uDFE5",t:"Renovacion Clinica/IPS",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"IPS-G",hint:"Renovacion de autorizacion para clinica, hospital, ESE o IPS."},
+{id:"RENOV_MAY",nuevo:true,ic:"\uD83D\uDE9A",t:"Renovacion Mayoristas",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"MAY",hint:"Renovacion de autorizacion para distribuidora mayorista."},
 {id:"RENOV_DROG",ic:"\uD83D\uDC8A",t:"Renovacion Droguerias",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"DROG",hint:"Renovacion de autorizacion para drogueria o minorista."},
-{id:"INSC_DROG",ic:"\uD83D\uDC8A",t:"Drogueria",s:"Inscripcion",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"DROG",hint:"Inscripcion nueva de drogueria minorista."},
-{id:"RENOV_IPSP",ic:"\uD83E\uDE7A",t:"Renovacion IPS Pequena",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"IPS-P",hint:"Renovacion de autorizacion para IPS pequena o ambulatoria."},
-{id:"RENOV_SFI",ic:"\uD83C\uDFEA",t:"Renovacion Servicio Farm.",s:"Independiente",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"SFI",hint:"Renovacion de servicio farmaceutico independiente."},
-{id:"AMPL_VET",ic:"\uD83D\uDC3E",t:"Inclusion Veterinaria",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"VET",hint:"Ampliacion de MCE para clinica o consultorio veterinario."}
+{id:"INSC_DROG",nuevo:true,ic:"\uD83D\uDC8A",t:"Drogueria",s:"Inscripcion",tag:"INSCRIPCION",tc:"ins",tramite:"INSC",est:"DROG",hint:"Inscripcion nueva de drogueria minorista."},
+{id:"RENOV_IPSP",nuevo:true,ic:"\uD83E\uDE7A",t:"Renovacion IPS Pequena",s:"Res. anterior",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"IPS-P",hint:"Renovacion de autorizacion para IPS pequena o ambulatoria."},
+{id:"RENOV_SFI",nuevo:true,ic:"\uD83C\uDFEA",t:"Renovacion Servicio Farm.",s:"Independiente",tag:"RENOVACION",tc:"ren",tramite:"RENOV",est:"SFI",hint:"Renovacion de servicio farmaceutico independiente."},
+{id:"AMPL_VET",nuevo:true,ic:"\uD83D\uDC3E",t:"Inclusion Veterinaria",s:"Ampliacion MCE",tag:"INCLUSION",tc:"inc",tramite:"AMPL",est:"VET",hint:"Ampliacion de MCE para clinica o consultorio veterinario."}
 ];
 
 var tipoSel=null, registros=[], medsSel=[];
@@ -330,7 +346,8 @@ function renderCards(){
   var h="";
   for(var i=0;i<TIPOS.length;i++){
     var t=TIPOS[i];
-    h+='<div class="card'+(t.off?' off':'')+'" onclick="pickTipo('+i+')">'
+    h+='<div class="card'+(t.off?' off':'')+(t.nuevo?' nuevo':'')+'" onclick="pickTipo('+i+')">'
+      +(t.nuevo?'<span class="new-badge">NUEVO</span>':'')
       +'<span class="ic">'+t.ic+'</span>'
       +'<div class="t">'+t.t+'</div>'
       +'<div class="s">'+t.s+'</div>'
@@ -350,8 +367,9 @@ function pickTipo(i){
   var tr=t.tramite;
   document.getElementById('panelDT').classList.toggle('hidden', !(tr==='MOD-DT'||tr==='MOD-VAR'||tr==='INSC'||tr==='RENOV'));
   document.getElementById('wrapFechaTitulo').classList.toggle('hidden', !(tr==='INSC'||tr==='RENOV'));
-  document.getElementById('panelMCE').classList.toggle('hidden', tr==='ACLARA');
-  document.getElementById('panelVisita').classList.toggle('hidden', tr==='ACLARA');
+  document.getElementById('panelMCE').classList.toggle('hidden', tr==='ACLARA'||tr==='CANCEL');
+  document.getElementById('panelCancel').style.display=(tr==='CANCEL')?'block':'none';
+  document.getElementById('panelVisita').classList.toggle('hidden', tr==='ACLARA'||tr==='CANCEL');
   document.getElementById('wrapAclara').classList.toggle('hidden', tr!=='ACLARA');
   var esInsc=(tr==='INSC');
   document.getElementById('secResPrevia').style.display=esInsc?'none':'block';
@@ -527,6 +545,7 @@ function armarRegistro(){
     dt_universidad:g('dt_universidad'), dt_rethus:g('dt_rethus'), dt_vinculo:g('dt_vinculo'),
     dt_tratamiento:g('dt_tratamiento'), dt_fecha_titulo:g('dt_fecha_titulo'), dt_vigencia:g('dt_vigencia'),
     res_previa_num:g('res_previa_num'), res_previa_fecha:g('res_previa_fecha'), forest:g('forest_proceso'),
+    res_inscripcion:g('res_inscripcion'), fecha_cierre:g('fecha_cierre'), radicado_cierre:g('radicado_cierre'), proceso_cierre:g('proceso_cierre'), regente_nombre:g('regente_nombre'), inventario_cierre:g('inventario_cierre'),
     visita_fecha:g('visita_fecha'), visita_funcionario:g('visita_funcionario'), visita_cargo:g('visita_cargo'),
     mce:medsSel.join('\n'),
     documentos:getDocs().join('\n'),
