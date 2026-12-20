@@ -24,7 +24,10 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 .card.nuevo:hover{background:#fee2e2}
 .new-badge{display:inline-block;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:1px 6px;margin-bottom:4px;letter-spacing:.5px}
 .card .ic{font-size:17px;display:block;margin-bottom:4px}
-.card .t{font-size:11px;font-weight:700;line-height:1.2}
+.card .t{font-size:11px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.grid-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.sub-head{font-size:12px;font-weight:700;color:#14532d;margin:4px 0 8px;letter-spacing:.5px}
+#btnOtras{background:#fff;border:1px solid #14532d;color:#14532d;border-radius:5px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
 .card .s{font-size:9px;color:#666;margin-top:2px;line-height:1.2}
 .tag{display:inline-block;font-size:8px;font-weight:700;padding:1px 4px;border-radius:2px;margin-top:3px;color:#fff}
 .tag.inc{background:#1d4ed8}.tag.mod{background:#b45309}.tag.ins{background:#15803d}.tag.can{background:#b91c1c}.tag.ren{background:#0e7490}
@@ -103,7 +106,10 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="panel">
 <div class="panel-head">PASO 1 &mdash; Tipo de resolucion</div>
 <div class="panel-body">
-<div class="grid-cards" id="cards"></div>
+<div class="sub-head" id="cntNuevos">PLANTILLAS NUEVAS</div>
+<div class="grid-new" id="cardsNuevos"></div>
+<div style="margin-top:10px"><button type="button" id="btnOtras" onclick="toggleOtras()">Ver las demas resoluciones</button></div>
+<div class="grid-cards" id="cardsOtros" style="display:none;margin-top:8px"></div>
 <div class="hint" id="hintTipo">Seleccione el tipo de resolucion a generar.</div>
 </div>
 </div>
@@ -357,17 +363,27 @@ var CATALOGO=[
 
 
 function renderCards(){
-  var h="";
+  var hN="", hO="", nN=0;
   for(var i=0;i<TIPOS.length;i++){
     var t=TIPOS[i];
-    h+='<div class="card'+(t.off?' off':'')+(t.nuevo?' nuevo':'')+'" onclick="pickTipo('+i+')">'
+    var c='<div class="card'+(t.off?' off':'')+(t.nuevo?' nuevo':'')+'" data-i="'+i+'" onclick="pickTipo('+i+')">'
       +(t.nuevo?'<span class="new-badge">NUEVO</span>':'')
       +'<span class="ic">'+t.ic+'</span>'
       +'<div class="t">'+t.t+'</div>'
       +'<div class="s">'+t.s+'</div>'
       +'<span class="tag '+t.tc+'">'+t.tag+'</span></div>';
+    if(t.nuevo){ hN+=c; nN++; } else { hO+=c; }
   }
-  document.getElementById('cards').innerHTML=h;
+  document.getElementById('cardsNuevos').innerHTML=hN;
+  document.getElementById('cardsOtros').innerHTML=hO;
+  document.getElementById('cntNuevos').textContent='PLANTILLAS NUEVAS ('+nN+')';
+}
+
+function toggleOtras(){
+  var box=document.getElementById('cardsOtros');
+  var ab=box.style.display==='none';
+  box.style.display=ab?'grid':'none';
+  document.getElementById('btnOtras').textContent=ab?'Ocultar las demas resoluciones':'Ver las demas resoluciones';
 }
 
 function pickTipo(i){
@@ -376,7 +392,7 @@ function pickTipo(i){
   tipoSel=t;
   var cs=document.querySelectorAll('.card');
   for(var k=0;k<cs.length;k++){ cs[k].classList.remove('sel'); }
-  cs[i].classList.add('sel');
+  var selC=document.querySelector('.card[data-i="'+i+'"]'); if(selC) selC.classList.add('sel');
   document.getElementById('hintTipo').textContent=t.hint;
   var tr=t.tramite;
   document.getElementById('panelDT').classList.toggle('hidden', !(tr==='MOD-DT'||tr==='MOD-VAR'||tr==='INSC'||tr==='RENOV'));
