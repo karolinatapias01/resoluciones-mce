@@ -21,6 +21,8 @@ def seleccionar_plantilla(tramite, est):
             return 'plantillas/TPL_AMPL_MAYORISTA.docx'
         elif est == 'VET':
             return 'plantillas/TPL_AMPL_VET.docx'
+        elif est == 'VETA':
+            return 'plantillas/TPL_AMPL_VET_AMBULANCIA.docx'
         elif est in ('IPS-P', 'IPS-G'):
             return 'plantillas/TPL_AMPL_IPS.docx'
         return 'plantillas/TPL_AMPL_DROGUERIA_MINORISTA_IPS.docx'
@@ -29,6 +31,8 @@ def seleccionar_plantilla(tramite, est):
             return 'plantillas/TPL_MOD_DT_IPS.docx'
         return 'plantillas/TPL_MOD_DT.docx'
     elif tramite == 'MOD-VAR':
+        if est == 'VARIAS':
+            return 'plantillas/TPL_MOD_VAR_IPS.docx'
         if est in ('IPS-P', 'IPS-G'):
             return 'plantillas/TPL_MOD_VAR_IPS.docx'
         return 'plantillas/TPL_MOD_VAR.docx'
@@ -49,6 +53,8 @@ def seleccionar_plantilla(tramite, est):
             return 'plantillas/TPL_RENOV_IPS.docx'
         if est == 'IPS-P':
             return 'plantillas/TPL_RENOV_IPS_P.docx'
+        if est == 'ESE':
+            return 'plantillas/TPL_RENOV_ESE.docx'
         if est == 'SFI':
             return 'plantillas/TPL_RENOV_SFI.docx'
         elif est == 'MAY':
@@ -146,6 +152,8 @@ def generar(registro, salida):
         else:
             ctx['canal_texto'] = ''
     ctx.setdefault('dt_cc', '')
+    for k in ('vehiculo_descripcion','vehiculo_placas','operador_nombre','operador_razon','operador_nit'):
+        ctx.setdefault(k, '')
     anio = str(registro.get('res_previa_fecha','')).strip()[-4:]
     ctx.setdefault('res_previa_anio', anio)
     ctx.setdefault('inventario_cierre', '') 
