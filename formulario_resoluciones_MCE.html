@@ -114,6 +114,23 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="wrap">
 <div id="bannerVer" style="background:#14532d;color:#fff;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.04em;margin-bottom:12px;text-align:center"></div>
 
+<div id="selModo" style="text-align:center;margin:0 0 12px;background:#f7f9f8;border:1px solid #d5dbd8;border-radius:8px;padding:12px"><div style="font-size:13px;font-weight:700;color:#14532d;margin-bottom:8px">Como quiere llenar la resolucion?</div><button type="button" onclick="llenarNormal()" style="background:#fff;border:1px solid #14532d;color:#14532d;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;margin:3px">Llenar normal (yo escribo)</button> <button type="button" id="btnGuia" onclick="iniciarGuia()" style="background:#14532d;color:#fff;border:none;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;margin:3px">Modo guiado con voz (el asistente pregunta)</button><div style="font-size:11px;color:#6b7280;margin-top:6px">Puede cambiar de modo en cualquier momento.</div></div>
+<div id="guia" style="display:none;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(680px,94vw);background:#fff;border:2px solid #14532d;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:14px 16px;z-index:9999">
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#6b7280"><span id="guiaProg"></span><button type="button" onclick="cerrarGuia()" style="background:none;border:none;color:#b91c1c;cursor:pointer;font-weight:700">Salir del modo guiado</button></div>
+<div id="guiaPreg" style="font-size:17px;font-weight:700;margin:6px 0 4px;color:#111827"></div>
+<div id="guiaAyuda" style="font-size:12px;color:#6b7280;margin-bottom:8px"></div>
+<div id="guiaCampo"></div>
+<div style="display:flex;gap:12px;align-items:center;margin-top:10px;font-size:12px;color:#374151;flex-wrap:wrap">
+<button type="button" id="btnMic" onclick="guiaHablar()" style="background:#1e40af;color:#fff;border:none;border-radius:5px;padding:8px 14px;font-weight:700;cursor:pointer">&#127908; Hablar</button>
+<label><input type="checkbox" id="chkLeer" checked> Leer preguntas en voz alta</label>
+<label><input type="checkbox" id="chkAuto" checked> Escuchar despues de cada pregunta</label>
+<label><input type="checkbox" id="chkAvanza" checked> Avanzar solo al entender</label>
+</div>
+<div style="font-size:11px;color:#6b7280;margin-top:6px">Ordenes de voz: &quot;siguiente&quot;, &quot;anterior&quot;, &quot;omitir&quot;, &quot;salir&quot;.</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+<button type="button" onclick="guiaAnterior()" style="background:#fff;border:1px solid #14532d;color:#14532d;border-radius:5px;padding:8px 14px;font-weight:700;cursor:pointer">Anterior</button>
+<button type="button" onclick="guiaSiguiente()" style="background:#14532d;color:#fff;border:none;border-radius:5px;padding:8px 18px;font-weight:700;cursor:pointer">Siguiente</button>
+</div></div>
 <div class="panel">
 <div class="panel-head">PASO 1 &mdash; Tipo de resolucion</div>
 <div class="panel-body">
@@ -709,6 +726,160 @@ function descargarLote(lote, b){
   .catch(function(e){ alert('Error: '+e.message); b.disabled=false; b.textContent=txtOriginal; });
 }
 
+
+var guiaIdx=0;
+function guiaCampos(){
+  var out=[];
+  document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(el){
+    if(el.type==='checkbox'||el.type==='button'||el.type==='file'||el.type==='hidden'||el.disabled) return;
+    if(el.offsetParent===null) return;
+    var f=el.closest('.f'); if(!f) return;
+    var lb=f.querySelector('label'); if(!lb || !lb.textContent.trim()) return;
+    if(el.closest('#guia')) return;
+    out.push(el);
+  });
+  return out;
+}
+function guiaPasos(){
+  var pasos=[{tipo:true}];
+  guiaCampos().forEach(function(el){ pasos.push({el:el}); });
+  return pasos;
+}
+function iniciarGuia(){
+  guiaIdx=0;
+  document.getElementById('guia').style.display='block';
+  document.getElementById('selModo').style.display='none';
+  guiaRender();
+}
+function llenarNormal(){
+  cerrarGuia();
+  var t=document.getElementById('hintTipo'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cerrarGuia(){
+  document.getElementById('guia').style.display='none';
+  document.getElementById('selModo').style.display='block';
+}
+function guiaRender(){
+  var pasos=guiaPasos();
+  var cont=document.getElementById('guiaCampo');
+  document.getElementById('guiaProg').textContent='Pregunta '+(guiaIdx+1)+' de '+pasos.length;
+  if(guiaIdx>=pasos.length){
+    document.getElementById('guiaPreg').textContent='Listo: ya respondió todas las preguntas.';
+    document.getElementById('guiaAyuda').textContent='Revise los datos en el formulario y pulse "Descargar Word" o "Guardar y agregar otro".';
+    cont.innerHTML=''; hablar('Listo. Ya respondio todas las preguntas. Revise los datos y pulse Descargar Word.'); return;
+  }
+  var p=pasos[guiaIdx];
+  if(p.tipo){
+    document.getElementById('guiaPreg').textContent='Que tipo de resolucion va a generar?';
+    document.getElementById('guiaAyuda').textContent='Elija una opcion de la lista y pulse Siguiente.';
+    var h='<select id="guiaIn" style="width:100%;padding:8px;font-size:14px"><option value="">Seleccione...</option>';
+    TIPOS.forEach(function(t,i){ h+='<option value="'+i+'"'+(tipoSel===t?' selected':'')+'>'+t.t+' ('+t.s+')</option>'; });
+    cont.innerHTML=h+'</select>';
+    hablar('Que tipo de resolucion va a generar? Diga el numero o el nombre.', guiaEscuchar);
+    return;
+  }
+  var el=p.el;
+  var lb=el.closest('.f').querySelector('label').textContent.trim();
+  var ph=el.getAttribute('placeholder')||'';
+  document.getElementById('guiaPreg').textContent=lb.replace(/\s*\*\s*$/,'')+(/\*\s*$/.test(lb)?' (obligatorio)':'');
+  var ayuda=(el.tagName==='SELECT')?'Escriba el numero o el nombre de la opcion, o elija en la lista.':'Escriba la respuesta o dictela (Windows: tecla Windows + H) y pulse Siguiente.';
+  if(ph) ayuda+=' Ejemplo: '+ph;
+  document.getElementById('guiaAyuda').textContent=ayuda;
+  hablar(lb.replace(/\s*\*\s*$/,'')+'. '+(ph?'Ejemplo: '+ph:''), guiaEscuchar);
+  if(el.tagName==='SELECT'){
+    var hs='<select id="guiaIn" style="width:100%;padding:8px;font-size:14px"><option value="">(dejar como esta)</option>';
+    for(var k=0;k<el.options.length;k++){ var o=el.options[k]; if(!o.value) continue; hs+='<option value="'+o.value.replace(/"/g,'&quot;')+'"'+(o.value===el.value?' selected':'')+'>'+o.text+'</option>'; }
+    cont.innerHTML=hs+'</select>';
+  } else {
+    cont.innerHTML='<input id="guiaIn" type="text" style="width:100%;padding:8px;font-size:14px;box-sizing:border-box" value="'+String(el.value||'').replace(/"/g,'&quot;')+'">';
+  }
+  var inp=document.getElementById('guiaIn');
+  inp.focus();
+  inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); guiaSiguiente(); } });
+}
+function guiaSiguiente(){
+  var pasos=guiaPasos();
+  var inp=document.getElementById('guiaIn');
+  if(guiaIdx<pasos.length){
+    var p=pasos[guiaIdx];
+    if(p.tipo){
+      if(!inp || inp.value===''){ alert('Elija el tipo de resolucion.'); return; }
+      pickTipo(parseInt(inp.value,10));
+    } else if(inp && inp.value!==''){
+      var el=p.el;
+      if(el.tagName==='SELECT'){
+        el.value=inp.value;
+        el.dispatchEvent(new Event('change'));
+      } else {
+        el.value=inp.value;
+        el.dispatchEvent(new Event('input'));
+        el.dispatchEvent(new Event('change'));
+      }
+    }
+  }
+  guiaIdx++;
+  guiaRender();
+}
+function guiaAnterior(){
+  if(guiaIdx>0) guiaIdx--;
+  guiaRender();
+}
+
+function normVoz(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.,;:!?]/g,'').trim(); }
+function hablar(t, alTerminar){
+  var leer=document.getElementById('chkLeer');
+  if(!window.speechSynthesis || !leer || !leer.checked){ if(alTerminar) alTerminar(); return; }
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(t); u.lang='es-CO'; u.rate=0.95;
+  u.onend=function(){ if(alTerminar) alTerminar(); };
+  u.onerror=function(){ if(alTerminar) alTerminar(); };
+  speechSynthesis.speak(u);
+}
+function guiaEscuchar(){
+  var a=document.getElementById('chkAuto');
+  if(a && a.checked) guiaHablar();
+}
+var recActiva=null;
+function guiaHablar(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ alert('Este navegador no tiene reconocimiento de voz. Use Chrome, o el microfono del teclado del celular.'); return; }
+  if(recActiva){ try{ recActiva.abort(); }catch(e){} }
+  var rec=new SR(); recActiva=rec;
+  rec.lang='es-CO'; rec.interimResults=false; rec.maxAlternatives=1; rec.continuous=false;
+  var btn=document.getElementById('btnMic'); if(btn) btn.textContent='Escuchando...';
+  rec.onresult=function(ev){ procesarVoz(ev.results[0][0].transcript.trim()); };
+  rec.onerror=function(ev){
+    if(btn) btn.textContent='\uD83C\uDFA4 Hablar';
+    var av=document.getElementById('guiaAyuda');
+    if(ev.error==='not-allowed' && av) av.textContent='No hay permiso para el microfono. Permitalo en el candado de la barra de direcciones y pulse Hablar. Tambien puede escribir la respuesta.';
+    else if(ev.error!=='no-speech' && ev.error!=='aborted' && av) av.textContent='No se pudo escuchar ('+ev.error+'). Pulse Hablar de nuevo, o escriba la respuesta.';
+  };
+  rec.onend=function(){ if(btn) btn.textContent='\uD83C\uDFA4 Hablar'; };
+  try{ rec.start(); }catch(e){ if(btn) btn.textContent='\uD83C\uDFA4 Hablar'; }
+}
+function procesarVoz(txt){
+  var n=normVoz(txt);
+  if(/^(siguiente|continuar|sigue|listo)$/.test(n)){ guiaSiguiente(); return; }
+  if(/^(anterior|atras|regresar)$/.test(n)){ guiaAnterior(); return; }
+  if(/^(omitir|saltar)$/.test(n)){ var o=document.getElementById('guiaIn'); if(o) o.value=''; guiaSiguiente(); return; }
+  if(/^(salir|terminar)$/.test(n)){ cerrarGuia(); return; }
+  var inp=document.getElementById('guiaIn'); if(!inp) return;
+  if(inp.tagName==='SELECT'){
+    var opts=Array.prototype.slice.call(inp.options).filter(function(o){ return o.value; });
+    var palabras={uno:1,un:1,primero:1,primera:1,dos:2,segundo:2,segunda:2,tres:3,tercero:3,tercera:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10};
+    var hit=null, num=isNaN(parseInt(n,10)) ? palabras[n] : parseInt(n,10);
+    if(!isNaN(num) && num>=1 && num<=opts.length) hit=opts[num-1];
+    if(!hit) hit=opts.find(function(o){ return normVoz(o.text)===n; });
+    if(!hit) hit=opts.find(function(o){ return normVoz(o.text).indexOf(n)>=0 && n.length>2; });
+    if(!hit){ hablar('No encontre esa opcion. Repita, por favor.', guiaEscuchar); return; }
+    inp.value=hit.value;
+  } else {
+    inp.value=txt;
+  }
+  hablar('Anotado.');
+  var av=document.getElementById('chkAvanza');
+  if(av && av.checked) setTimeout(guiaSiguiente, 400);
+}
 (function(){var t=0;var bv=document.getElementById('bannerVer');for(var i=0;i<CATALOGO.length;i++)t+=CATALOGO[i].p.length;
 var e=document.getElementById('catCount');if(e)e.textContent=CATALOGO.length+' principios / '+t+' presentaciones';
 var tm=0;for(var j=0;j<MONOPOLIO.length;j++)tm+=MONOPOLIO[j].p.length;
