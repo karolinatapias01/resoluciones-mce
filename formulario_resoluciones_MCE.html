@@ -164,12 +164,13 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="f"><label>Canal de solicitud</label>
 <select id="canal" onchange="toggleForest()">
 <option value="Plataforma FOREST">Plataforma FOREST</option>
+<option value="Plataforma GESTA">Plataforma GESTA</option>
 <option value="Correo electronico">Correo electronico</option>
 <option value="Fisico">Fisico</option>
 </select></div>
 </div>
 <div class="row">
-<div class="f" id="wrapForest"><label>N&deg; proceso FOREST</label><input type="text" id="forest_proceso"></div>
+<div class="f" id="wrapForest"><label>N&deg; proceso FOREST / GESTA</label><input type="text" id="forest_proceso"></div>
 <div class="f"><label>Tratamiento</label>
 <select id="tratamiento">
 <option value="el se&ntilde;or">el se&ntilde;or</option>
@@ -405,7 +406,7 @@ function pickTipo(i){
   var selT=document.getElementById('dt_titulo');
   if(selT){
     var ops=esVet
-      ? [['','Seleccione...'],['M\u00E9dico Veterinario','M\u00E9dico Veterinario'],['M\u00E9dica Veterinaria','M\u00E9dica Veterinaria']]
+      ? [['','Seleccione...'],['M\u00E9dico Veterinario','M\u00E9dico Veterinario'],['M\u00E9dica Veterinaria','M\u00E9dica Veterinaria'],['M\u00E9dico Veterinario Zootecnista','M\u00E9dico Veterinario Zootecnista']]
       : [['','Seleccione...'],['Quimico Farmaceutico','Quimico Farmaceutico'],['Tecnologo en Regencia de Farmacia','Tecnologo en Regencia de Farmacia']];
     selT.innerHTML=ops.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('');
   }
@@ -414,7 +415,7 @@ function pickTipo(i){
   var selC=document.querySelector('.card[data-i="'+i+'"]'); if(selC) selC.classList.add('sel');
   document.getElementById('hintTipo').textContent=t.hint;
   var tr=t.tramite;
-  document.getElementById('panelDT').classList.toggle('hidden', !(tr==='MOD-DT'||tr==='MOD-VAR'||tr==='INSC'||tr==='RENOV'));
+  document.getElementById('panelDT').classList.toggle('hidden', !(tr==='MOD-DT'||tr==='MOD-VAR'||tr==='INSC'||tr==='RENOV'||(tr==='AMPL'&&esVet)));
   document.getElementById('wrapFechaTitulo').classList.toggle('hidden', !(tr==='INSC'||tr==='RENOV'));
   document.getElementById('panelMCE').classList.toggle('hidden', tr==='ACLARA'||tr==='CANCEL');
   document.getElementById('panelCancel').style.display=(tr==='CANCEL')?'block':'none';
@@ -566,7 +567,7 @@ function syncRazon(){
   document.getElementById('wrapRazon').style.display=document.getElementById('mismoNombre').checked?'none':'grid';
 }
 function toggleForest(){
-  document.getElementById('wrapForest').style.display=(document.getElementById('canal').value==='Plataforma FOREST')?'block':'none';
+  document.getElementById('wrapForest').style.display=(document.getElementById('canal').value==='Plataforma FOREST' || document.getElementById('canal').value==='Plataforma GESTA')?'block':'none';
 }
 function autoTrato(){
   var c=document.getElementById('calidad').value;
@@ -605,6 +606,7 @@ function armarRegistro(){
   var canal=g('canal');
   r.canal=canal;
   if(canal==='Plataforma FOREST'){ r.forest_proceso=g('forest_proceso'); r.canal_texto='v\u00EDa plataforma FOREST con N\u00B0 de proceso '+r.forest_proceso; }
+  else if(canal==='Plataforma GESTA'){ r.forest_proceso=g('forest_proceso'); r.canal_texto='v\u00EDa plataforma GESTA con N\u00B0 de proceso '+r.forest_proceso; }
   else if(canal==='Correo electronico'){ r.canal_texto='v\u00EDa correo electr\u00F3nico'; }
   else { r.canal_texto='mediante solicitud f\u00EDsica'; }
   return r;
