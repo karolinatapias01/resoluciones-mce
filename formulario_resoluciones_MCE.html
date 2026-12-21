@@ -239,6 +239,7 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="f"><label>Vinculo</label>
 <select id="dt_vinculo">
 <option value="">Seleccione...</option>
+<option value="NO_APLICA">No aplica</option>
 <option value="Termino fijo">Termino fijo</option>
 <option value="Termino indefinido">Termino indefinido</option>
 <option value="Prestacion de servicios">Prestacion de servicios</option>
@@ -593,7 +594,7 @@ function armarRegistro(){
     res_previa:(g('res_previa_num')+' '+g('res_previa_fecha')).trim(),
     res_a_corregir:g('aclara_res_corregir'),
     dt_nombre:g('dt_nombre'), dt_cc:g('dt_cc'), dt_titulo:g('dt_titulo'),
-    dt_universidad:g('dt_universidad'), dt_rethus:g('dt_rethus'), dt_vinculo:g('dt_vinculo'),
+    dt_universidad:g('dt_universidad'), dt_rethus:g('dt_rethus'), dt_vinculo:(g('dt_vinculo')==='NO_APLICA'?'':g('dt_vinculo')),
     dt_tratamiento:g('dt_tratamiento'), dt_fecha_titulo:g('dt_fecha_titulo'), dt_vigencia:g('dt_vigencia'),
     res_previa_num:g('res_previa_num'), res_previa_fecha:g('res_previa_fecha'), forest:g('forest_proceso'),
     vehiculo_descripcion:g('vehiculo_descripcion'), vehiculo_placas:g('vehiculo_placas'), operador_nombre:g('operador_nombre'), operador_razon:g('operador_razon'), operador_nit:g('operador_nit'),

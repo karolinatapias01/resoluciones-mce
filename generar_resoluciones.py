@@ -178,6 +178,20 @@ def generar(registro, salida):
                 mono.append({'nombre': partes[0], 'concentracion': partes[1], 'forma': partes[2]})
 
     d = Document(plantilla)
+    if not str(ctx.get('dt_vinculo','')).strip():
+        import re as _re
+        for p in list(d.paragraphs):
+            t = p.text
+            if '{{dt_vinculo}}' not in t: continue
+            n = _re.sub(r'(?:,\s*)?vinculad[oa](?: al establecimiento farmac\u00e9utico)? mediante\s*\{\{dt_vinculo\}\}', '', t)
+            n = n.replace('{{dt_vinculo}}', '')
+            n = _re.sub(r'\s+,', ',', n); n = _re.sub(r',\s*,', ',', n); n = _re.sub(r',\s*\.', '.', n)
+            n = _re.sub(r'\s{2,}', ' ', n).strip()
+            if n == '' or _re.match(r'^\d+\.$', n):
+                p._element.getparent().remove(p._element); continue
+            if p.runs:
+                p.runs[0].text = n
+                for r in p.runs[1:]: r.text = ''
     for p in d.paragraphs:
         process_paragraph(p, ctx)
     for tbl in d.tables:
