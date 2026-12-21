@@ -323,9 +323,10 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="panel-body">
 <div class="note">Diligencie los pasos y haga clic en Descargar Word.</div>
 <div class="btns">
-<button class="btn green" id="btnWord" onclick="generarYDescargar(event)">Descargar Word</button>
+<button class="btn green" id="btnWord" onclick="generarYDescargar(event)">Descargar Word (solo la actual)</button>
 <button class="btn gold" onclick="guardarRegistro()">Guardar y agregar otro</button>
 </div>
+<div id="boxTodas" style="display:none;margin:8px 0"><button type="button" id="btnTodas" onclick="descargarTodas(event)" style="background:#1e40af;color:#fff;border:none;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer">Descargar todas las guardadas</button></div>
 <div class="saved" id="saved"></div>
 </div>
 </div>
@@ -648,6 +649,8 @@ function renderSaved(){
       +'<button onclick="borrarReg('+i+')">Eliminar</button></span></div>';
   }
   document.getElementById('saved').innerHTML=h;
+  var bt=document.getElementById('boxTodas'); if(bt) bt.style.display=registros.length?'block':'none';
+  var bb=document.getElementById('btnTodas'); if(bb) bb.textContent='Descargar todas las guardadas ('+registros.length+')';
 }
 
 function borrarReg(i){
@@ -693,15 +696,14 @@ function descargarReg(i,btn){
 }
 
 function generarYDescargar(ev){
-  var lote=registros.slice();
   var actual=armarRegistro();
-  if(actual && actual.nombre_est){
-    var dup=false;
-    for(var i=0;i<lote.length;i++){ if(JSON.stringify(lote[i])===JSON.stringify(actual)) dup=true; }
-    if(!dup) lote.push(actual);
-  }
-  if(lote.length===0){ alert('Diligencie los datos del establecimiento.'); return; }
-  descargarLote(lote, ev.target);
+  if(!actual) return;
+  if(!actual.nombre_est){ alert('Escriba el nombre del establecimiento.'); return; }
+  descargarLote([actual], ev.target);
+}
+function descargarTodas(ev){
+  if(registros.length===0){ alert('No hay registros guardados.'); return; }
+  descargarLote(registros.slice(), ev.target);
 }
 
 function descargarLote(lote, b){
