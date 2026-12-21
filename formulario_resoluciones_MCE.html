@@ -20,13 +20,20 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 .card:hover{border-color:#14532d;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .card.sel{border:2px solid #14532d;background:#f0f7f2}
 .card.off{opacity:.45;cursor:not-allowed}
-.card.nuevo{border:2px solid #dc2626;background:#fef2f2}
-.card.nuevo:hover{background:#fee2e2}
+.card.nuevo{border:1px solid #e5e7eb;border-left:3px solid #dc2626;background:#fff}
+.card.nuevo:hover{background:#fdf2f2;border-color:#e5e7eb;border-left-color:#dc2626}
 .new-badge{display:inline-block;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:1px 6px;margin-bottom:4px;letter-spacing:.5px}
 .card .ic{font-size:17px;display:block;margin-bottom:4px}
 .card .t{font-size:11px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .grid-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
-.sub-head{font-size:12px;font-weight:700;color:#14532d;margin:4px 0 8px;letter-spacing:.5px}
+.sub-head{font-size:12px;font-weight:700;color:#14532d;margin:6px 0 10px;padding-bottom:6px;border-bottom:1px solid #d5dbd8;letter-spacing:.4px}
+.grid-new{gap:10px}
+.grid-new .card{padding:12px 10px;box-shadow:none}
+.grid-new .new-badge{display:none}
+.grid-new .ic{font-size:15px;opacity:.75}
+.grid-new .card .t{font-size:11.5px;font-weight:600;color:#1f2937}
+.grid-new .card .s{font-size:10px;color:#6b7280}
+.grid-new .tag{font-size:9px}
 #btnOtras{background:#fff;border:1px solid #14532d;color:#14532d;border-radius:5px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
 .card .s{font-size:9px;color:#666;margin-top:2px;line-height:1.2}
 .tag{display:inline-block;font-size:8px;font-weight:700;padding:1px 4px;border-radius:2px;margin-top:3px;color:#fff}
@@ -91,7 +98,11 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 .hidden{display:none}
 .saved{margin-top:12px}
 .saveditem{display:flex;justify-content:space-between;align-items:center;background:#f7f9f8;border-left:3px solid #14532d;padding:6px 10px;font-size:12px;margin-bottom:4px;border-radius:0 3px 3px 0}
-.saveditem button{background:#b91c1c;color:#fff;border:none;border-radius:3px;padding:2px 8px;font-size:10px;cursor:pointer}
+.saveditem button{background:#b91c1c;color:#fff;border:none;border-radius:3px;padding:3px 9px;font-size:11px;cursor:pointer}
+.saveditem .acc{display:flex;gap:6px}
+.saveditem .b-ed{background:#14532d}
+.saveditem .b-dl{background:#1e40af}
+.saveditem button:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -603,8 +614,10 @@ function guardarRegistro(){
 function renderSaved(){
   var h="";
   for(var i=0;i<registros.length;i++){
-    h+='<div class="saveditem"><span><b>'+(i+1)+'. '+registros[i].nombre_est+'</b> &mdash; '+registros[i].tramite+'</span>'
-      +'<button onclick="borrarReg('+i+')">Eliminar</button></div>';
+    h+='<div class="saveditem"><span><b>'+(i+1)+'. '+registros[i].nombre_est+'</b> &mdash; '+registros[i].tramite+' / '+registros[i].establecimiento+'</span>'
+      +'<span class="acc"><button class="b-ed" onclick="cargarReg('+i+')">Editar</button> '
+      +'<button class="b-dl" onclick="descargarReg('+i+',this)">Descargar Word</button> '
+      +'<button onclick="borrarReg('+i+')">Eliminar</button></span></div>';
   }
   document.getElementById('saved').innerHTML=h;
 }
@@ -613,6 +626,42 @@ function borrarReg(i){
   registros.splice(i,1);
   localStorage.setItem('mce_registros', JSON.stringify(registros));
   renderSaved();
+}
+
+function cargarReg(i){
+  var r=registros[i]; if(!r) return;
+  var idx=-1;
+  for(var k=0;k<TIPOS.length;k++){ if(TIPOS[k].tramite===r.tramite && TIPOS[k].est===r.establecimiento){ idx=k; break; } }
+  if(idx<0){ for(var k2=0;k2<TIPOS.length;k2++){ if(TIPOS[k2].tramite===r.tramite){ idx=k2; break; } } }
+  if(idx<0){ alert('No se encontro el tipo de resolucion de este registro.'); return; }
+  pickTipo(idx);
+  Object.keys(r).forEach(function(key){
+    var el=document.getElementById(key);
+    if(el && typeof r[key]==='string' && el.tagName!=='DIV' && el.type!=='checkbox') el.value=r[key];
+  });
+  if(r.res_a_corregir!==undefined){ var ac=document.getElementById('aclara_res_corregir'); if(ac) ac.value=r.res_a_corregir; }
+  var mn=document.getElementById('mismoNombre');
+  if(mn){ mn.checked=(r.razon_social===r.nombre_est); if(typeof syncRazon==='function') syncRazon(); }
+  var rz=document.getElementById('razon_social'); if(rz && mn && !mn.checked) rz.value=r.razon_social||'';
+  var cn=document.getElementById('canal'); if(cn){ cn.value=r.canal||cn.value; cn.dispatchEvent(new Event('change')); }
+  medsSel=(r.mce||'').split('\n').filter(function(x){return x;});
+  renderSel(); renderMeds();
+  monoSel=(r.mce_monopolio||'').split('\n').filter(function(x){return x;});
+  var cm=document.getElementById('chkMono'); if(cm){ cm.checked=monoSel.length>0; toggleMono(); }
+  renderMonoSel();
+  var docs=(r.documentos||'').split('\n').filter(function(x){return x;});
+  DOCS_BASE.forEach(function(d){ d.on=docs.indexOf(d.l)>=0; });
+  docs.forEach(function(dl){ if(!DOCS_BASE.some(function(d){return d.l===dl;})) DOCS_BASE.push({l:dl,on:true}); });
+  renderDocs();
+  registros.splice(i,1);
+  localStorage.setItem('mce_registros', JSON.stringify(registros));
+  renderSaved();
+  window.scrollTo({top:0,behavior:'smooth'});
+  alert('Registro cargado en el formulario. Cuando termine los cambios, pulse "Guardar y agregar otro" para volver a guardarlo.');
+}
+
+function descargarReg(i,btn){
+  descargarLote([registros[i]], btn);
 }
 
 function generarYDescargar(ev){
@@ -624,7 +673,12 @@ function generarYDescargar(ev){
     if(!dup) lote.push(actual);
   }
   if(lote.length===0){ alert('Diligencie los datos del establecimiento.'); return; }
-  var b=ev.target; b.disabled=true; b.textContent='Generando...';
+  descargarLote(lote, ev.target);
+}
+
+function descargarLote(lote, b){
+  var txtOriginal=b.textContent;
+  b.disabled=true; b.textContent='Generando...';
   fetch('/api/generar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(lote)})
   .then(function(resp){
     if(!resp.ok){ return resp.text().then(function(t){ throw new Error(t); }); }
@@ -639,9 +693,9 @@ function generarYDescargar(ev){
     var url=window.URL.createObjectURL(o.bl);
     var a=document.createElement('a'); a.href=url; a.download=o.nombre; a.click();
     window.URL.revokeObjectURL(url);
-    b.disabled=false; b.textContent='Descargar Word';
+    b.disabled=false; b.textContent=txtOriginal;
   })
-  .catch(function(e){ alert('Error: '+e.message); b.disabled=false; b.textContent='Descargar Word'; });
+  .catch(function(e){ alert('Error: '+e.message); b.disabled=false; b.textContent=txtOriginal; });
 }
 
 (function(){var t=0;var bv=document.getElementById('bannerVer');for(var i=0;i<CATALOGO.length;i++)t+=CATALOGO[i].p.length;

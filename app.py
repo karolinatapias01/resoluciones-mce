@@ -23,9 +23,10 @@ def limpiar(nombre):
         nombre = nombre.replace(ch, '_')
     return nombre or 'resolucion'
 
-def procesar(registros):
+def procesar(registros, problemas=None):
     tmpdir = tempfile.mkdtemp(prefix='mce_')
     hechos = []; usados = set()
+    if problemas is None: problemas = []
     for reg in registros:
         nombre = limpiar(reg.get('nombre_est')); base = nombre; n = 2
         while nombre in usados:
@@ -34,6 +35,10 @@ def procesar(registros):
         salida = os.path.join(tmpdir, nombre + '.docx')
         if gen.generar(reg, salida) and os.path.exists(salida):
             hechos.append((nombre + '.docx', salida))
+        else:
+            pl = gen.seleccionar_plantilla(reg.get('tramite',''), reg.get('establecimiento',''))
+            existe = bool(pl) and os.path.exists(pl)
+            problemas.append('%s/%s -> %s (%s)' % (reg.get('tramite',''), reg.get('establecimiento',''), pl, 'existe' if existe else 'NO existe en el servidor'))
     return hechos
 
 @app.route('/')
@@ -45,9 +50,10 @@ def _responder():
     raw = request.form.get('datos') or request.get_data(as_text=True)
     datos = json.loads(raw)
     registros = datos if isinstance(datos, list) else [datos]
-    hechos = procesar(registros)
+    problemas = []
+    hechos = procesar(registros, problemas)
     if not hechos:
-        return "Error: no se genero ningun documento.", 500
+        return "Error: no se genero ningun documento. " + "; ".join(problemas), 500
     if len(hechos) == 1:
         nom, ruta = hechos[0]
         with open(ruta, 'rb') as f:
