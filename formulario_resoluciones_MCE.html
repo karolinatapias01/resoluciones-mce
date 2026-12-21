@@ -401,6 +401,14 @@ function pickTipo(i){
   var t=TIPOS[i];
   if(t.off){ alert('Plantilla pendiente de cargar para '+t.t+'.'); return; }
   tipoSel=t;
+  var esVet=(t.est==='VET'||t.est==='VETA');
+  var selT=document.getElementById('dt_titulo');
+  if(selT){
+    var ops=esVet
+      ? [['','Seleccione...'],['M\u00E9dico Veterinario','M\u00E9dico Veterinario'],['M\u00E9dica Veterinaria','M\u00E9dica Veterinaria']]
+      : [['','Seleccione...'],['Quimico Farmaceutico','Quimico Farmaceutico'],['Tecnologo en Regencia de Farmacia','Tecnologo en Regencia de Farmacia']];
+    selT.innerHTML=ops.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('');
+  }
   var cs=document.querySelectorAll('.card');
   for(var k=0;k<cs.length;k++){ cs[k].classList.remove('sel'); }
   var selC=document.querySelector('.card[data-i="'+i+'"]'); if(selC) selC.classList.add('sel');
@@ -578,7 +586,7 @@ function armarRegistro(){
     calidad:g('calidad'), tratamiento:g('tratamiento'), correo:g('correo'),
     articulo:(g('tratamiento').indexOf('la ')===0?'la':'el'),
     dt_articulo:(g('dt_tratamiento').indexOf('la ')===0?'la':'el'),
-    dt_titulo_genero:(g('dt_tratamiento').indexOf('la ')===0?g('dt_titulo').replace('Quimico','Quimica').replace('Tecnologo','Tecnologa'):g('dt_titulo')),
+    dt_titulo_genero:(g('dt_tratamiento').indexOf('la ')===0?g('dt_titulo').replace('Quimico','Quimica').replace('Tecnologo','Tecnologa').replace('M\u00E9dico Veterinario','M\u00E9dica Veterinaria'):g('dt_titulo')),
     calidad_genero:(g('tratamiento').indexOf('la ')===0?g('calidad').replace('Representante Legal','Representante Legal').replace('Director Tecnico','Directora Tecnica'):g('calidad')),
     tipo_est_desc:g('tipo_est_desc'),
     res_previa:(g('res_previa_num')+' '+g('res_previa_fecha')).trim(),
