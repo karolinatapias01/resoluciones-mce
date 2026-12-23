@@ -149,7 +149,7 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="sec">IDENTIFICACION</div>
 <div class="row">
 <div class="f"><label>Nombre del establecimiento *</label><input type="text" id="nombre_est"></div>
-<div class="f"><label>NIT</label><input type="text" id="nit"></div>
+<div class="f"><label>NIT</label><input type="text" id="nit" onchange="buscarNit()"><div id="nitHist"></div></div>
 </div>
 <div class="row">
 <div class="f"><label>Direccion</label><input type="text" id="direccion"></div>
@@ -687,6 +687,49 @@ function guardarRegistro(){
   alert('Registro guardado. Puede diligenciar el siguiente.');
 }
 
+function normNit(v){ return String(v||'').replace(/[^0-9kK]/g,'').toUpperCase(); }
+var nitUltimo='';
+function buscarNit(){
+  var box=document.getElementById('nitHist'); if(!box) return;
+  var n=normNit(document.getElementById('nit').value);
+  if(n===nitUltimo) return;  // el mismo NIT no vuelve a dibujar el aviso (evita perder el clic)
+  nitUltimo=n;
+  box.innerHTML='';
+  if(!n) return;
+  var idx=-1;
+  for(var i=registros.length-1;i>=0;i--){ if(normNit(registros[i].nit)===n){ idx=i; break; } }
+  if(idx<0) return;
+  var r=registros[idx];
+  var caja=document.createElement('div');
+  caja.style.cssText='background:#fff7e6;border:1px solid #FFB81C;padding:8px;border-radius:6px;margin-top:6px;font-size:13px';
+  caja.appendChild(document.createTextNode('Este NIT ya tiene datos guardados: '+(r.nombre_est||'')+'. '));
+  var b1=document.createElement('button'); b1.type='button'; b1.textContent='Cargar datos del establecimiento';
+  b1.onclick=function(){ cargarDatosNit(null); };
+  var b2=document.createElement('button'); b2.type='button'; b2.textContent='Ignorar';
+  b2.onclick=function(){ box.innerHTML=''; };
+  caja.appendChild(b1); caja.appendChild(document.createTextNode(' ')); caja.appendChild(b2);
+  box.appendChild(caja);
+}
+function cargarDatosNit(i){
+  if(i===null||i===undefined){
+    var n=normNit(document.getElementById('nit').value);
+    i=-1;
+    for(var k=registros.length-1;k>=0;k--){ if(normNit(registros[k].nit)===n){ i=k; break; } }
+  }
+  var r=registros[i]; if(!r) return;
+  var campos=['nombre_est','direccion','municipio','razon_social','solicitante_nombre','solicitante_cc','calidad','tratamiento','correo','dt_nombre','dt_cc','dt_titulo','dt_universidad','dt_rethus','dt_fecha_titulo','dt_tratamiento'];
+  campos.forEach(function(k){
+    var el=document.getElementById(k);
+    if(!el || r[k]===undefined || r[k]==='') return;
+    if(el.tagName==='SELECT'){
+      var ok=Array.prototype.some.call(el.options,function(o){ return o.value===r[k]; });
+      if(!ok) return;
+    }
+    el.value=r[k];
+  });
+  var box=document.getElementById('nitHist'); if(box) box.innerHTML='';
+}
+
 function renderSaved(){
   var h="";
   for(var i=0;i<registros.length;i++){
@@ -749,7 +792,16 @@ function generarYDescargar(ev){
   var actual=armarRegistro();
   if(!actual) return;
   if(!actual.nombre_est){ alert('Escriba el nombre del establecimiento.'); return; }
+  guardarAuto(actual);
   descargarLote([actual], ev.target);
+}
+function guardarAuto(r){
+  // Al descargar, la resolucion queda en el historial (si no existe ya una identica)
+  var clave=JSON.stringify(r);
+  for(var i=0;i<registros.length;i++){ if(JSON.stringify(registros[i])===clave) return; }
+  registros.push(r);
+  localStorage.setItem('mce_registros', JSON.stringify(registros));
+  renderSaved();
 }
 function descargarTodas(ev){
   if(registros.length===0){ alert('No hay registros guardados.'); return; }
