@@ -299,6 +299,16 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="selected" id="monoSel"></div>
 </div>
 </div>
+<label class="chk" id="lblVet" style="margin-top:14px;display:none"><input type="checkbox" id="chkVet" onchange="toggleVet()"> <strong>Incluir medicamentos veterinarios</strong></label>
+<div id="secVet" style="display:none">
+<div class="monobox">
+<div class="monohdr"><span>Medicamentos de control especial veterinarios</span><span class="warn">Uso veterinario</span></div>
+<input type="text" class="search" id="buscarVet" placeholder="Buscar medicamento veterinario..." oninput="renderVet()">
+<div class="mini"><button type="button" onclick="vetTodos(true)">Todos</button><button type="button" onclick="vetTodos(false)">Ninguno</button></div>
+<div class="medlist" id="vetlist"></div>
+<div class="selected" id="vetSel"></div>
+</div>
+</div>
 </div>
 </div>
 
@@ -390,6 +400,8 @@ var CATALOGO=[
 {n:"ZOLPIDEM TARTRATO",p:[["5 mg","TABLETA"], ["10 mg","TABLETA"], ["6.25 mg","TABLETA LIB. PROLONGADA"], ["12.5 mg","TABLETA LIB. PROLONGADA"]]},
 {n:"ZOPICLONA",p:[["7,5 MG","TABLETA"]]}
 ];
+var VET_MEDS=[["ACEPROMAZINA", "1gr / 10 ml", "SOLUCION INYECTABLE"], ["BUPRENORFINA", "0,3 mg/ml", "SOLUCION INYECTABLE"], ["BUTARFANOL", "10 mg / ml", "SOLUCION INYECTABLE"], ["DIAZEPAM", "10mg / 2 ml", "SOLUCION INYECTABLE"], ["KETAMINA", "50 MG / ML", "SOLUCION INYECTABLE"], ["KETAMINA", "100 MG / ML", "SOLUCION INYECTABLE"], ["KETAMINA + clohidrato", "(50 MG / / ML", "SOLUCION INYECTABLE"], ["MIDAZOLAM, MIDAZOLAM CLORH.", "5 mg / ml", "SOLUCION INYECTABLE"], ["ETORFINA CLORH.", "10 mg / ml", "SOLUCION INYECTABLE"], ["PENTOBARBITAL SÓDICO", "65 MG / ML", "SOLUCION INYECTABLE"], ["PENTOBARBITAL SÓDICO", "390 MG / ML", "SOLUCION INYECTABLE"], ["PROPOFOL", "1% (200 MG / 20 ML)", "EMULSION INYECTABLE"], ["PROPOFOL", "2%", "EMULSION INYECTABLE"], ["XILACINA", "20 mg/ 25 ml", "SOLUCION INYECTABLE"], ["ZOLAZEPAM CLORH.", "25 mg / ml", "SOLUCION INYECTABLE"]];
+
 
 
 
@@ -422,6 +434,8 @@ function pickTipo(i){
   if(t.off){ alert('Plantilla pendiente de cargar para '+t.t+'.'); return; }
   tipoSel=t;
   var esVet=(t.est==='VET'||t.est==='VETA');
+  var lv=document.getElementById('lblVet'); if(lv) lv.style.display=esVet?'':'none';
+  if(!esVet){ vetSel=[]; var cvx=document.getElementById('chkVet'); if(cvx) cvx.checked=false; toggleVet(); renderVetSel(); }
   var selT=document.getElementById('dt_titulo');
   if(selT){
     var ops=esVet
@@ -537,6 +551,38 @@ var MONOPOLIO=[
 {n:"MORFINA CLORHIDRATO",p:[["10 mg / ml","SOLUCION INYECTABLE"], ["3g / 100 ml (3%)","SOLUCION INYECTABLE"], ["3g / 100 ml (3%)","SOLUCION ORAL"]]},
 {n:"PRIMIDONA",p:[["250 MG","TABLETA"]]}
 ];
+var vetSel=[];
+function toggleVet(){document.getElementById('secVet').style.display=document.getElementById('chkVet').checked?'block':'none';}
+function renderVet(){
+ var el=document.getElementById('vetlist'); if(!el)return;
+ var q=(document.getElementById('buscarVet').value||'').toLowerCase();
+ el.innerHTML='';
+ VET_MEDS.forEach(function(m){
+   var key=m[0]+' | '+m[1]+' | '+m[2];
+   if(q && key.toLowerCase().indexOf(q)<0) return;
+   var lab=document.createElement('label'); lab.className='medopt';
+   var ck=document.createElement('input'); ck.type='checkbox'; ck.checked=vetSel.indexOf(key)>=0;
+   ck.onchange=function(){ if(ck.checked){vetSel.push(key);} else {vetSel=vetSel.filter(function(x){return x!==key;});} renderVetSel(); };
+   lab.appendChild(ck); lab.appendChild(document.createTextNode(' '+key));
+   el.appendChild(lab);
+ });
+ renderVetSel();
+}
+function renderVetSel(){
+ var el=document.getElementById('vetSel'); if(!el)return; el.innerHTML='';
+ if(vetSel.length){var cnt=document.createElement('div');cnt.className='selcount';cnt.textContent=vetSel.length+' seleccionado'+(vetSel.length>1?'s':'');el.appendChild(cnt);}
+ vetSel.forEach(function(t,i){
+   var pl=document.createElement('span'); pl.className='pill'; pl.textContent=t;
+   var b=document.createElement('button'); b.type='button'; b.textContent='×';
+   b.onclick=function(){vetSel.splice(i,1); renderVet();};
+   pl.appendChild(b); el.appendChild(pl);
+ });
+}
+function vetTodos(v){
+ vetSel=[];
+ if(v){VET_MEDS.forEach(function(m){vetSel.push(m[0]+' | '+m[1]+' | '+m[2]);});}
+ renderVet();
+}
 var monoSel=[];
 function toggleMono(){document.getElementById('secMono').style.display=document.getElementById('chkMono').checked?'block':'none';}
 function renderMono(){
@@ -620,7 +666,8 @@ function armarRegistro(){
     visita_fecha:g('visita_fecha'), visita_funcionario:g('visita_funcionario'), visita_cargo:g('visita_cargo'),
     mce:medsSel.join('\n'),
     documentos:getDocs().join('\n'),
-    mce_monopolio:monoSel.join('\n')
+    mce_monopolio:monoSel.join('\n'),
+    mce_veterinario:vetSel.join('\n')
   };
   var canal=g('canal');
   r.canal=canal;
@@ -680,6 +727,9 @@ function cargarReg(i){
   monoSel=(r.mce_monopolio||'').split('\n').filter(function(x){return x;});
   var cm=document.getElementById('chkMono'); if(cm){ cm.checked=monoSel.length>0; toggleMono(); }
   renderMonoSel();
+  vetSel=(r.mce_veterinario||'').split('\n').filter(function(x){return x;});
+  var cvv=document.getElementById('chkVet'); if(cvv){ cvv.checked=vetSel.length>0; toggleVet(); }
+  renderVet();
   var docs=(r.documentos||'').split('\n').filter(function(x){return x;});
   DOCS_BASE.forEach(function(d){ d.on=docs.indexOf(d.l)>=0; });
   docs.forEach(function(dl){ if(!DOCS_BASE.some(function(d){return d.l===dl;})) DOCS_BASE.push({l:dl,on:true}); });
@@ -890,6 +940,7 @@ renderCards();
 renderMeds();
 renderDocs();
 renderMono();
+renderVet();
 toggleForest();
 syncRazon();
 registros=JSON.parse(localStorage.getItem('mce_registros')||'[]');

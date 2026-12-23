@@ -123,7 +123,9 @@ def llenar_tabla(tbl, mce):
 
 def es_tabla_mce(tbl):
     header = [c.text.strip().upper().replace('É', 'E') for c in tbl.rows[0].cells]
-    return 'NOMBRE GENERICO' in header
+    if 'NOMBRE GENERICO' in header:
+        return True
+    return len(header) == 3 and header[0].startswith('NOMBRE')
 
 def generar(registro, salida):
     tramite = registro['tramite']
@@ -177,6 +179,14 @@ def generar(registro, salida):
             if len(partes) >= 3:
                 mono.append({'nombre': partes[0], 'concentracion': partes[1], 'forma': partes[2]})
 
+    vet = []
+    for linea in str(registro.get('mce_veterinario', '')).strip().split('\n'):
+        if '|' in linea:
+            partes = [x.strip() for x in linea.split('|')]
+            if len(partes) >= 3 and partes[0]:
+                vet.append({'nombre': partes[0], 'concentracion': partes[1], 'forma': partes[2]})
+    es_vet = registro.get('establecimiento', '') in ('VET', 'VETA')
+
     d = Document(plantilla)
     if not str(ctx.get('dt_vinculo','')).strip():
         import re as _re
@@ -218,7 +228,12 @@ def generar(registro, salida):
             continue
         antes = texto_antes(tbl)
         es_mono = ('MONOPOLIO' in antes) or ('PROHIBIDA' in antes)
-        datos = mono if es_mono else mce
+        if es_mono:
+            datos = mono
+        elif es_vet and vet:
+            datos = vet  # documentos veterinarios: lista veterinaria seleccionada
+        else:
+            datos = mce
         if datos:
             llenar_tabla(tbl, datos)
         else:
