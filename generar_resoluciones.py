@@ -115,11 +115,75 @@ def llenar_tabla(tbl, mce):
     # Insertar filas nuevas basadas en la plantilla
     header_tr = tbl.rows[0]._tr
     prev = header_tr
+    hdr_n = len(header_tr.findall(f'{W}tc'))
     for med in mce:
         new_tr = deepcopy(tmpl)
         fill_row(new_tr, med)
+        tcs = new_tr.findall(f'{W}tc')
+        if hdr_n == 3 and len(tcs) == 4:
+            # La plantilla trae una celda de mas en las filas: se deja vacia para no repetir la forma
+            for t in tcs[3].findall(f'.//{W}t'):
+                t.text = ''
         prev.addnext(new_tr)
         prev = new_tr
+
+def alinear_tabla(tbl, ancho=9209):
+    # Ajusta la tabla al ancho del texto y la centra (escala columnas y celdas proporcionalmente)
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    el = tbl._tbl
+    pr = el.tblPr
+    tw = pr.find(qn('w:tblW')) if pr is not None else None
+    if tw is None:
+        return
+    tw.set(qn('w:w'), str(ancho)); tw.set(qn('w:type'), 'dxa')
+    jc = pr.find(qn('w:jc'))
+    if jc is None:
+        jc = OxmlElement('w:jc'); tw.addnext(jc)
+    jc.set(qn('w:val'), 'center')
+    grid = el.find(qn('w:tblGrid'))
+    gcs = grid.findall(qn('w:gridCol')) if grid is not None else []
+    # Plantilla con cuadricula de mas (4 columnas y encabezado de 3): se quita la columna sobrante
+    hdr_tc = len(tbl.rows[0]._tr.findall(qn('w:tc')))
+    if grid is not None and hdr_tc == 3 and len(gcs) > 3:
+        for x in gcs[3:]:
+            grid.remove(x)
+        for tr in el.findall(qn('w:tr')):
+            tcs = tr.findall(qn('w:tc'))
+            for extra in tcs[3:]:
+                tr.remove(extra)
+        gcs = gcs[:3]
+    total = sum(int(x.get(qn('w:w'), '0')) for x in gcs)
+    if not total:
+        return
+    f = ancho / total
+    for x in gcs:
+        x.set(qn('w:w'), str(int(int(x.get(qn('w:w'), '0')) * f)))
+    for tc in el.iter(qn('w:tc')):
+        tcpr = tc.find(qn('w:tcPr'))
+        tcw = tcpr.find(qn('w:tcW')) if tcpr is not None else None
+        if tcw is not None and tcw.get(qn('w:type')) == 'dxa' and tcw.get(qn('w:w')):
+            tcw.set(qn('w:w'), str(int(int(tcw.get(qn('w:w'))) * f)))
+
+def quitar_seccion(tbl, palabras):
+    # Quita la tabla y los encabezados que la preceden (solo los que contienen las palabras indicadas)
+    from docx.oxml.ns import qn
+    tbl_el = tbl._tbl
+    el = tbl_el.getprevious()
+    borrar = []
+    while el is not None and el.tag == qn('w:p'):
+        t = ''.join(n.text or '' for n in el.iter(qn('w:t'))).strip().upper()
+        if not t:
+            el = el.getprevious()
+            continue
+        if any(x in t for x in palabras):
+            borrar.append(el)
+            el = el.getprevious()
+        else:
+            break
+    for e in borrar:
+        e.getparent().remove(e)
+    tbl_el.getparent().remove(tbl_el)
 
 def es_tabla_mce(tbl):
     header = [c.text.strip().upper().replace('É', 'E') for c in tbl.rows[0].cells]
@@ -239,12 +303,12 @@ def generar(registro, salida):
             datos = vet if vet else mce      # tabla sin encabezado en plantilla veterinaria
         else:
             datos = mce
-        if datos:
-            llenar_tabla(tbl, datos)
-        else:
-            # Sin datos: dejar solo el encabezado
-            for row in list(tbl.rows[1:]):
-                row._tr.getparent().remove(row._tr)
+        # Siempre se limpian las filas de ejemplo de la plantilla; si no hay medicamentos,
+        # la seccion de monopolio o de uso veterinario no se imprime
+        alinear_tabla(tbl)
+        llenar_tabla(tbl, datos)
+        if not datos and (es_mono or 'USO VETERINARIO' in antes):
+            quitar_seccion(tbl, ('MONOPOLIO', 'PROHIBIDA') if es_mono else ('USO VETERINARIO',))
 
     # Lista de documentos numerada — SOLO en el considerando SEGUNDO (allegó documentos)
     docs_raw = registro.get('documentos', '')
