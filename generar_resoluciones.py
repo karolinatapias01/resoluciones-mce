@@ -228,10 +228,15 @@ def generar(registro, salida):
             continue
         antes = texto_antes(tbl)
         es_mono = ('MONOPOLIO' in antes) or ('PROHIBIDA' in antes)
+        # Cada tabla va con la lista que corresponde a su encabezado
         if es_mono:
             datos = mono
-        elif es_vet and vet:
-            datos = vet  # documentos veterinarios: lista veterinaria seleccionada
+        elif 'HUMANO' in antes:
+            datos = mce                      # listado de uso humano: siempre el catalogo normal
+        elif 'VETERINARIO' in antes:
+            datos = vet                      # listado de uso veterinario: solo la lista veterinaria
+        elif es_vet:
+            datos = vet if vet else mce      # tabla sin encabezado en plantilla veterinaria
         else:
             datos = mce
         if datos:
