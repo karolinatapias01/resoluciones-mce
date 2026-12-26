@@ -770,16 +770,25 @@ function persistir(){
   localStorage.setItem('mce_registros', JSON.stringify(registros));
   if(fbRef){ fbRef.set(registros).catch(function(e){ console.error('Firebase:', e); alert('No se pudo guardar en la nube. Revise la conexion; la resolucion queda guardada en este navegador.'); }); }
 }
+function claveRegistro(r){
+  var o={}; Object.keys(r||{}).sort().forEach(function(k){ if(k!=='_id') o[k]=r[k]; });
+  return JSON.stringify(o);
+}
+function quitarDuplicados(lista){
+  var vistos={}, salida=[];
+  lista.forEach(function(r){ if(!r) return; var c=claveRegistro(r); if(!vistos[c]){ vistos[c]=true; salida.push(r); } });
+  return salida;
+}
 function cargarDeFirebase(){
   if(!fbRef) return;
   fbRef.once('value').then(function(snap){
     var remoto=snap.val();
-    if(!remoto){ if(registros.length) persistir(); return; }
-    var lista=Array.isArray(remoto)? remoto.filter(Boolean) : Object.keys(remoto).map(function(k){ return remoto[k]; });
-    var txts=lista.map(function(r){ return JSON.stringify(r); });
-    registros.forEach(function(r){ if(txts.indexOf(JSON.stringify(r))<0){ lista.push(r); txts.push(JSON.stringify(r)); } });
-    registros=lista;
+    var lista=[];
+    if(remoto){ lista=Array.isArray(remoto)? remoto.filter(Boolean) : Object.keys(remoto).map(function(k){ return remoto[k]; }); }
+    registros.forEach(function(r){ lista.push(r); });
+    registros=quitarDuplicados(lista);
     localStorage.setItem('mce_registros', JSON.stringify(registros));
+    if(registros.length) fbRef.set(registros);
     renderSaved();
   }).catch(function(e){ console.error('Firebase:', e); });
 }
@@ -830,8 +839,8 @@ function restaurarCopia(input){
       if(!Array.isArray(datos)) throw new Error('formato');
       var nuevos=0;
       datos.forEach(function(r){
-        var txt=JSON.stringify(r);
-        if(!registros.some(function(x){ return JSON.stringify(x)===txt; })){ registros.push(r); nuevos++; }
+        var txt=claveRegistro(r);
+        if(!registros.some(function(x){ return claveRegistro(x)===txt; })){ registros.push(r); nuevos++; }
       });
       persistir();
       renderSaved();
@@ -953,8 +962,8 @@ function generarYDescargar(ev){
 }
 function guardarAuto(r){
   // Al descargar, la resolucion queda en el historial (si no existe ya una identica)
-  var clave=JSON.stringify(r);
-  for(var i=0;i<registros.length;i++){ if(JSON.stringify(registros[i])===clave) return; }
+  var clave=claveRegistro(r);
+  for(var i=0;i<registros.length;i++){ if(claveRegistro(registros[i])===clave) return; }
   registros.push(r);
   persistir();
   renderSaved();
