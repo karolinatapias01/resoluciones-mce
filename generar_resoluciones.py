@@ -1,3 +1,4 @@
+import re
 # -*- coding: utf-8 -*-
 """
 GENERADOR DE RESOLUCIONES MCE - Fondo Rotatorio de Estupefacientes (Santander)
@@ -185,11 +186,68 @@ def quitar_seccion(tbl, palabras):
         e.getparent().remove(e)
     tbl_el.getparent().remove(tbl_el)
 
+def quitar_bloque_humano(tbl):
+    # Quita la tabla de uso humano y el texto que la introduce (hasta la tabla o el articulo anterior)
+    from docx.oxml.ns import qn
+    tbl_el = tbl._tbl
+    el = tbl_el.getprevious()
+    borrar = []
+    while el is not None and el.tag == qn('w:p'):
+        t = ''.join(n.text or '' for n in el.iter(qn('w:t'))).strip().upper()
+        if 'PRIMERO' in t or 'ARTICULO' in t or 'ARTÍCULO' in t or 'RESUELVE' in t:
+            break
+        borrar.append(el)
+        el = el.getprevious()
+    for e in borrar:
+        e.getparent().remove(e)
+    tbl_el.getparent().remove(tbl_el)
+
+def bloque_previo(tbl):
+    # Texto del encabezado mas cercano a la tabla (sin cruzar otra tabla)
+    from docx.oxml.ns import qn
+    el = tbl._tbl.getprevious()
+    partes = []
+    while el is not None and el.tag == qn('w:p'):
+        t = ''.join(n.text or '' for n in el.iter(qn('w:t'))).strip().upper()
+        if t:
+            partes.append(t)
+        el = el.getprevious()
+    return ' '.join(partes[:4])
+
 def es_tabla_mce(tbl):
     header = [c.text.strip().upper().replace('É', 'E') for c in tbl.rows[0].cells]
     if 'NOMBRE GENERICO' in header:
         return True
     return len(header) == 3 and header[0].startswith('NOMBRE')
+
+def limpiar_puntuacion(doc):
+    # Quita los espacios que quedan antes de comas y puntos (vienen de los marcadores de la plantilla);
+    # sin ellos, en texto justificado la coma se aleja del nombre
+    def parrafos():
+        for par in doc.paragraphs:
+            yield par
+        for tb in doc.tables:
+            for fila in tb.rows:
+                for celda in fila.cells:
+                    for par in celda.paragraphs:
+                        yield par
+    for par in parrafos():
+        runs = par.runs
+        for r in runs:
+            if r.text:
+                r.text = re.sub(r' +([,.;:])', r'\1', r.text)
+        espacios = []
+        for r in runs:
+            t = r.text
+            if not t:
+                continue
+            if t[0] in ',.;:' and espacios:
+                for e in espacios:
+                    e.text = e.text.rstrip(' ')
+            if t.strip() == '':
+                espacios.append(r)
+            else:
+                espacios = [r] if t.endswith(' ') else []
 
 def generar(registro, salida):
     tramite = registro['tramite']
@@ -292,12 +350,13 @@ def generar(registro, salida):
             continue
         antes = texto_antes(tbl)
         es_mono = ('MONOPOLIO' in antes) or ('PROHIBIDA' in antes)
-        # Cada tabla va con la lista que corresponde a su encabezado
+        # Cada tabla va con la lista que corresponde a su encabezado mas cercano
+        bloque = bloque_previo(tbl)
         if es_mono:
             datos = mono
-        elif 'HUMANO' in antes:
+        elif 'HUMANO' in bloque:
             datos = mce                      # listado de uso humano: siempre el catalogo normal
-        elif 'VETERINARIO' in antes:
+        elif 'VETERINARIO' in bloque:
             datos = vet                      # listado de uso veterinario: solo la lista veterinaria
         elif es_vet:
             datos = vet if vet else mce      # tabla sin encabezado en plantilla veterinaria
@@ -307,8 +366,12 @@ def generar(registro, salida):
         # la seccion de monopolio o de uso veterinario no se imprime
         alinear_tabla(tbl)
         llenar_tabla(tbl, datos)
-        if not datos and (es_mono or 'USO VETERINARIO' in antes):
-            quitar_seccion(tbl, ('MONOPOLIO', 'PROHIBIDA') if es_mono else ('USO VETERINARIO',))
+        if not datos and es_mono:
+            quitar_seccion(tbl, ('MONOPOLIO', 'PROHIBIDA'))
+        elif not datos and 'HUMANO' in bloque:
+            quitar_bloque_humano(tbl)  # sin medicamentos de uso humano: no se imprime ese listado
+        elif not datos and 'VETERINARIO' in bloque:
+            quitar_seccion(tbl, ('USO VETERINARIO',))
 
     # Lista de documentos numerada — SOLO en el considerando SEGUNDO (allegó documentos)
     docs_raw = registro.get('documentos', '')
@@ -355,6 +418,7 @@ def generar(registro, salida):
                 for k in range(len(idxs) - 1, len(docs) - 1, -1):
                     pr = d.paragraphs[idxs[k]]
                     pr._p.getparent().remove(pr._p)
+    limpiar_puntuacion(d)
     d.save(salida)
     return True
 
