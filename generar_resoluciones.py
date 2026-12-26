@@ -214,6 +214,34 @@ def bloque_previo(tbl):
         el = el.getprevious()
     return ' '.join(partes[:4])
 
+def encabezado_cercano(tbl):
+    # Texto del primer parrafo no vacio que precede a la tabla
+    from docx.oxml.ns import qn
+    el = tbl._tbl.getprevious()
+    while el is not None and el.tag == qn('w:p'):
+        t = ''.join(n.text or '' for n in el.iter(qn('w:t'))).strip().upper()
+        if t:
+            return t
+        el = el.getprevious()
+    return ''
+
+def quitar_encabezado_tabla(tbl):
+    # Quita solo el encabezado inmediato y la tabla (no toca el texto de los considerandos)
+    from docx.oxml.ns import qn
+    tbl_el = tbl._tbl
+    el = tbl_el.getprevious()
+    while el is not None and el.tag == qn('w:p'):
+        t = ''.join(n.text or '' for n in el.iter(qn('w:t'))).strip()
+        if not t:
+            el = el.getprevious()
+            continue
+        if 'CONTROL ESPECIAL' in t.upper() and 'VETERINARIO' not in t.upper():
+            borrar = el
+            el = el.getprevious()
+            borrar.getparent().remove(borrar)
+        break
+    tbl_el.getparent().remove(tbl_el)
+
 def es_tabla_mce(tbl):
     header = [c.text.strip().upper().replace('É', 'E') for c in tbl.rows[0].cells]
     if 'NOMBRE GENERICO' in header:
@@ -269,8 +297,11 @@ def generar(registro, salida):
     # Canal: solo armarlo si el formulario no lo mando ya
     if not ctx.get('canal_texto'):
         canal = registro.get('canal', '')
-        if canal == 'Plataforma FOREST':
-            ctx['canal_texto'] = f"vía plataforma FOREST con N° de proceso {registro.get('forest_proceso','')}"
+        if canal in ('Plataforma FOREST', 'Plataforma GESTA'):
+            nombre_plat = canal.replace('Plataforma ', '')
+            ctx['canal_texto'] = f"vía plataforma {nombre_plat} con N° de proceso {registro.get('forest_proceso','')}"
+        elif canal == 'Correo electronico':
+            ctx['canal_texto'] = 'vía correo electrónico'
         elif canal:
             ctx['canal_texto'] = f"vía {canal.lower()}"
         else:
@@ -352,12 +383,18 @@ def generar(registro, salida):
         es_mono = ('MONOPOLIO' in antes) or ('PROHIBIDA' in antes)
         # Cada tabla va con la lista que corresponde a su encabezado mas cercano
         bloque = bloque_previo(tbl)
+        # En plantillas veterinarias el tipo de lista se decide solo por el encabezado inmediato
+        ref_tipo = encabezado_cercano(tbl) if es_vet else bloque
+        humano_vet = False
         if es_mono:
             datos = mono
-        elif 'HUMANO' in bloque:
+        elif 'HUMANO' in ref_tipo:
             datos = mce                      # listado de uso humano: siempre el catalogo normal
-        elif 'VETERINARIO' in bloque:
+        elif 'VETERINARIO' in ref_tipo:
             datos = vet                      # listado de uso veterinario: solo la lista veterinaria
+        elif es_vet and 'CONTROL ESPECIAL' in encabezado_cercano(tbl):
+            datos = mce                      # tabla de uso humano en plantilla veterinaria
+            humano_vet = True
         elif es_vet:
             datos = vet if vet else mce      # tabla sin encabezado en plantilla veterinaria
         else:
@@ -368,56 +405,56 @@ def generar(registro, salida):
         llenar_tabla(tbl, datos)
         if not datos and es_mono:
             quitar_seccion(tbl, ('MONOPOLIO', 'PROHIBIDA'))
-        elif not datos and 'HUMANO' in bloque:
+        elif not datos and 'HUMANO' in ref_tipo:
             quitar_bloque_humano(tbl)  # sin medicamentos de uso humano: no se imprime ese listado
-        elif not datos and 'VETERINARIO' in bloque:
+        elif not datos and 'VETERINARIO' in ref_tipo:
             quitar_seccion(tbl, ('USO VETERINARIO',))
+        elif not datos and humano_vet:
+            quitar_encabezado_tabla(tbl)  # sin medicamentos de uso humano en plantilla veterinaria
 
-    # Lista de documentos numerada — SOLO en el considerando SEGUNDO (allegó documentos)
+    # Lista de documentos numerada: va justo despues del parrafo que dice que se allegaron los documentos.
+    # Se quitan los items que trae la plantilla y se escriben los del formulario, en orden.
     docs_raw = registro.get('documentos', '')
     docs = [l.strip() for l in str(docs_raw).split('\n') if l.strip()]
     if docs:
-        # Localizar el parrafo del considerando SEGUNDO donde se allegan documentos
-        ini_zona = None
-        fin_zona = None
-        for i, p in enumerate(d.paragraphs):
-            t = p.text.strip()
-            tu = t.upper()
-            if ini_zona is None and tu.startswith('SEGUNDO') and ('ALLEG' in tu or 'DOCUMENTO' in tu):
-                ini_zona = i
-                continue
-            if ini_zona is not None:
-                # la zona termina en el siguiente considerando (TERCERO/CUARTO...) o ARTICULO
-                if tu.startswith(('TERCERO', 'CUARTO', 'QUINTO', 'SEXTO', 'ARTÍCULO', 'ARTICULO', 'RESUELVE')):
-                    fin_zona = i
-                    break
-        # Recolectar los indices de items numerados SOLO dentro de esa zona
-        idxs = []
-        if ini_zona is not None:
-            tope = fin_zona if fin_zona is not None else len(d.paragraphs)
-            for i in range(ini_zona + 1, tope):
-                t = d.paragraphs[i].text.strip()
+        from copy import deepcopy as _dc
+        from docx.text.paragraph import Paragraph
+        intro = None
+        for i, par in enumerate(d.paragraphs):
+            tu = par.text.upper()
+            if 'ALLEG' in tu and 'DOCUMENTO' in tu:
+                intro = i
+                break
+        if intro is not None:
+            existentes = []
+            j = intro + 1
+            while j < len(d.paragraphs) and not d.paragraphs[j].text.strip():
+                j += 1  # saltar lineas en blanco entre el parrafo y la lista
+            while j < len(d.paragraphs):
+                t = d.paragraphs[j].text.strip()
                 if len(t) > 2 and t[0].isdigit() and t[1] in '.)':
-                    idxs.append(i)
-        if idxs:
-            base = d.paragraphs[idxs[0]]
-            # Primero rellenar los que se conservan
-            for j, txt in enumerate(docs, 1):
-                if j - 1 < len(idxs):
-                    par = d.paragraphs[idxs[j-1]]
-                    if par.runs:
-                        par.runs[0].text = f"{j}. {txt}"
-                        for r in par.runs[1:]:
-                            r.text = ''
+                    existentes.append(d.paragraphs[j]._p)
+                    j += 1
                 else:
-                    from copy import deepcopy as _dc
-                    nt = _dc(base._p)
-                    base._p.getparent().insert(list(base._p.getparent()).index(base._p) + j, nt)
-            # Borrar sobrantes de ATRAS hacia ADELANTE para no desincronizar
-            if len(idxs) > len(docs):
-                for k in range(len(idxs) - 1, len(docs) - 1, -1):
-                    pr = d.paragraphs[idxs[k]]
-                    pr._p.getparent().remove(pr._p)
+                    break
+            if existentes:
+                proto = _dc(existentes[0])
+                for e in existentes:
+                    e.getparent().remove(e)
+                padre = d.paragraphs[intro]._parent
+                ref = d.paragraphs[intro]._p
+                for k, txt in enumerate(docs, 1):
+                    nt = _dc(proto)
+                    np_ = Paragraph(nt, padre)
+                    if np_.runs:
+                        np_.runs[0].text = f"{k}. {txt}"
+                        for r in np_.runs[1:]:
+                            r.text = ''
+                    ref.addnext(nt)
+                    ref = nt
+    for par in list(d.paragraphs):
+        if par.text.strip() in (',', '.', ';', ':') and not par.text.strip().isalnum():
+            par._element.getparent().remove(par._element)
     limpiar_puntuacion(d)
     d.save(salida)
     return True
