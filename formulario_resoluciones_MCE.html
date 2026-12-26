@@ -335,6 +335,7 @@ header p{font-size:11px;opacity:.85;margin-top:2px}
 <div class="btns">
 <button class="btn green" id="btnWord" onclick="generarYDescargar(event)">Descargar Word (solo la actual)</button>
 <button class="btn gold" onclick="guardarRegistro()">Guardar y agregar otro</button>
+<button class="btn" onclick="nuevoRegistro()" style="background:#fff;border:1px solid #14532d;color:#14532d">Nuevo (en blanco)</button>
 </div>
 <div id="boxTodas" style="display:none;margin:8px 0"><button type="button" id="btnTodas" onclick="descargarTodas(event)" style="background:#1e40af;color:#fff;border:none;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer">Descargar todas las guardadas</button></div>
 <div class="saved" id="saved"></div>
@@ -539,6 +540,7 @@ function addDoc(){
  DOCS_BASE.push({l:v,on:true}); document.getElementById('docExtra').value=''; renderDocs();
 }
 function getDocs(){var r=[];DOCS_BASE.forEach(function(d){if(d.on)r.push(d.l);});return r;}
+var DOCS_INICIAL=JSON.parse(JSON.stringify(DOCS_BASE));
 
 var MONOPOLIO=[
 {n:"FENOBARBITAL",p:[["400 mg / 100ML (0,4%)","SOLUCION ORAL"], ["10 mg","TABLETA"], ["50 mg","TABLETA"], ["100 mg","TABLETA"]]},
@@ -685,6 +687,33 @@ function guardarRegistro(){
   localStorage.setItem('mce_registros', JSON.stringify(registros));
   renderSaved();
   alert('Registro guardado. Puede diligenciar el siguiente.');
+}
+
+function nuevoRegistro(){
+  if(!confirm('¿Limpiar el formulario para un registro nuevo? Los registros guardados no se borran.')) return;
+  // Casillas de texto en blanco (el tipo de resolucion elegido se conserva)
+  document.querySelectorAll('input[type=text]').forEach(function(el){
+    if(el.id && el.id.indexOf('guia')===0) return;
+    el.value='';
+  });
+  // Listas desplegables en la primera opcion
+  document.querySelectorAll('select').forEach(function(el){
+    if(el.id && el.id.indexOf('guia')===0) return;
+    el.selectedIndex=0;
+  });
+  var nd=document.getElementById('dt_tratamiento'); if(nd) nd.selectedIndex=0;
+  // Medicamentos seleccionados
+  medsSel=[]; renderSel(); renderMeds();
+  monoSel=[]; var cm=document.getElementById('chkMono'); if(cm) cm.checked=false; toggleMono(); renderMonoSel();
+  vetSel=[]; var cv=document.getElementById('chkVet'); if(cv) cv.checked=false; toggleVet(); renderVetSel(); renderVet();
+  // Documentos a su estado inicial
+  DOCS_BASE=JSON.parse(JSON.stringify(DOCS_INICIAL)); renderDocs();
+  // Razon social igual al nombre, canal sin FOREST/GESTA, aviso de NIT cerrado
+  var mn=document.getElementById('mismoNombre'); if(mn){ mn.checked=true; if(typeof syncRazon==='function') syncRazon(); }
+  if(typeof toggleForest==='function') toggleForest();
+  var nh=document.getElementById('nitHist'); if(nh) nh.innerHTML='';
+  nitUltimo='';
+  var nn=document.getElementById('nombre_est'); if(nn) nn.focus();
 }
 
 function normNit(v){ return String(v||'').replace(/[^0-9kK]/g,'').toUpperCase(); }
